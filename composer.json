@@ -1,0 +1,47 @@
+{
+    "name": "tcgunel/yengec",
+    "description": "PHP client for the Yengeç Developer API (yengec.co): products, stock, orders, customers, e-invoices, cargo, reports, tags, warehouses and categories.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["yengec", "yengeç", "e-fatura", "e-arşiv", "stock", "order", "marketplace", "accounting", "api", "sdk"],
+    "homepage": "https://github.com/tcgunel/yengec",
+    "authors": [
+        {
+            "name": "Tolga Can Günel",
+            "homepage": "https://github.com/tcgunel"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "ext-json": "*",
+        "guzzlehttp/guzzle": "^7.5"
+    },
+    "require-dev": {
+        "pestphp/pest": "^3.0",
+        "phpstan/phpstan": "^2.0",
+        "laravel/pint": "^1.18"
+    },
+    "autoload": {
+        "psr-4": {
+            "TCGunel\\Yengec\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "TCGunel\\Yengec\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "pest",
+        "stan": "phpstan analyse --no-progress",
+        "lint": "pint --test"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    }
+}

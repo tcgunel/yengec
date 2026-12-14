@@ -1,0 +1,7 @@
+parameters:
+    level: 8
+    paths:
+        - src
+    # Callers' arrays are only documented as lists; array_values() keeps the
+    # JSON an array when a caller passes keyed ones.
+    treatPhpDocTypesAsCertain: false
