@@ -32,6 +32,8 @@ use TCGunel\Yengec\Exceptions\YengecException;
  *   Laravel `boolean` rule accepts), dates as Y-m-d, enums as their value,
  *   lists as PHP-style `key[]`.
  * - JSON bodies: enums become their value, dates ISO 8601.
+ * - With a timezone, `X-Timezone` asks Yengeç to read and return dates in
+ *   it instead of Europe/Istanbul.
  * - Only reads (GET) are retried, on a connection error, 429 or 502/503/504,
  *   honouring Retry-After (capped at 30 s). Writes are never repeated: a
  *   retried POST could create a second order.
@@ -62,6 +64,7 @@ final class Transport
         ?Closure $sleep = null,
         ?Closure $logger = null,
         private readonly string $userAgent = 'tcgunel-yengec-php',
+        private readonly ?string $timezone = null,
     ) {
         $this->token = $token;
         $this->sleep = $sleep ?? static function (int $ms): void {
@@ -113,6 +116,10 @@ final class Transport
             'Authorization' => 'Bearer '.($this->token)(),
             'User-Agent' => $this->userAgent,
         ];
+
+        if ($this->timezone !== null && $this->timezone !== '') {
+            $headers['X-Timezone'] = $this->timezone;
+        }
 
         $payload = null;
 

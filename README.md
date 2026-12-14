@@ -28,7 +28,8 @@ $yengec->ping(); // throws AuthenticationException (401) / AuthorizationExceptio
 `$token` may also be a closure, read on every request, if you refresh tokens.
 
 Options (fourth argument): `base_url`, `timeout` (30 s), `connect_timeout` (10 s),
-`retries` (2, reads only), `user_agent`, `logger` (`fn (string $method, string $path,
+`retries` (2, reads only), `user_agent`, `timezone` (sent as `X-Timezone`; Yengeç
+otherwise reads and returns dates in Europe/Istanbul), `logger` (`fn (string $method, string $path,
 int $status, float $seconds)`). Pass your own Guzzle client as the third argument.
 
 ## Orders and e-invoices
@@ -121,14 +122,60 @@ The product sales reports are offset paginated (`OffsetPage`).
 `$yengec->request('GET', 'some/path', $query, $body)` calls an endpoint the client does
 not wrap (relative to the company).
 
+## Webhooks
+
+Yengeç's paid "Anlık Veri Gönderimi" app posts every change (orders, cargo, products,
+questions, answers, e-invoices) to an https address you enter in the Yengeç UI. It is
+delivered by AWS SNS, so the request is an SNS envelope with an SNS signature; there is
+no Yengeç secret. `WebhookReceiver` does the checks Yengeç asks for:
+
+```php
+use TCGunel\Yengec\Webhooks\WebhookException;
+use TCGunel\Yengec\Webhooks\WebhookReceiver;
+
+$receiver = new WebhookReceiver();   // optionally your Guzzle client and a caching certificate fetcher
+
+try {
+    $message = $receiver->parse($rawBody, $storedTopicArn);   // read the raw body: SNS sends text/plain
+} catch (WebhookException $e) {
+    return http_response_code($e->getCode() === WebhookException::MALFORMED ? 400 : 403);
+}
+
+if ($message->isSubscriptionConfirmation()) {
+    $receiver->confirm($message);             // opens SubscribeURL; nothing is sent before this
+    $storedTopicArn ??= $message->topicArn;   // keep the first one; others are refused from now on
+} elseif ($message->isNotification() && ! alreadySeen($message->messageId)) {
+    queue($message->event());                 // WebhookEvent: event, model, id, companyId, data, test, truncated, timestamp
+}
+// UnsubscribeConfirmation: log it, never open its SubscribeURL
+
+http_response_code(200);                      // within 15 seconds, or SNS retries (10 times, 20 s apart)
+```
+
+- `parse()` checks the signature against a certificate on `sns.<region>.amazonaws.com`;
+  then, with a stored topic, that every message (confirmations too) is from it; without
+  one, it accepts only a `SubscriptionConfirmation`.
+- Delivery is at least once and unordered: skip a `MessageId` you have seen, and decide
+  which of two updates of a record is newer by `$event->timestamp`, not arrival.
+- `$event->test` marks the test send from the Yengeç UI (a real record re-sent);
+  `$event->needsFetch()` means the record was over SNS's 256 KB limit, so read it by id.
+- `$message->loggable()` masks UnsubscribeURL, which needs no authentication.
+
+## Limits
+
+90 (`api`), 180 (`api-growth`) or 360 (`api-business`) requests per sliding minute; past
+that a 429 with `Retry-After`, which reads honour. Creating products and sales also
+counts against a monthly quota (1000 / 5000 / 10000, reset on the 1st); a full quota
+answers 403 (`AuthorizationException`). Updates and stock movements are not counted.
+
 ## Errors
 
 All exceptions extend `TCGunel\Yengec\Exceptions\YengecException`:
 
 | Exception | When |
 |---|---|
-| `AuthenticationException` | 401: token wrong or expired |
-| `AuthorizationException` | 403: the API App lacks the scope |
+| `AuthenticationException` | 401: token wrong or expired, or the company is not the token's |
+| `AuthorizationException` | 403: the key may not call the endpoint, or the monthly create quota is used up |
 | `NotFoundException` | 404 |
 | `ValidationException` | 400 / 422; `errors()` gives the field errors |
 | `RateLimitException` | 429; `retryAfter()` |
@@ -142,8 +189,8 @@ it is repeated.
 
 ## What the API document does not cover
 
-See [AGENTS.md](AGENTS.md#gaps-in-the-api-document): token issuance, webhooks, rate
-limits, and a few endpoints the document refers to without describing.
+See [AGENTS.md](AGENTS.md#gaps-in-the-api-documents): token lifetime and refresh, and a
+few endpoints the document refers to without describing.
 
 ## Development
 

@@ -27,6 +27,12 @@ use TCGunel\Yengec\Resources\Warehouses;
  * One client is one company: every call goes to /v2.0/company/{companyId}/…
  * with the API App's Bearer token. Pass a closure as $token to hand out a
  * fresh one per request.
+ *
+ * Limits depend on the company's API package: 90 (api / default), 180
+ * (api-growth) or 360 (api-business) requests per sliding minute, then 429
+ * with Retry-After. Creating products and sales also counts against a monthly
+ * quota (1000 / 5000 / 10000, reset on the 1st); a full quota answers 403.
+ * Updates and stock movements are not counted.
  */
 final class Yengec
 {
@@ -39,7 +45,7 @@ final class Yengec
 
     /**
      * @param  string|Closure(): string  $token  the API App access token
-     * @param  array{base_url?: string, timeout?: float, connect_timeout?: float, retries?: int, user_agent?: string, sleep?: Closure(int): void, logger?: Closure(string, string, int, float): void}  $options
+     * @param  array{base_url?: string, timeout?: float, connect_timeout?: float, retries?: int, user_agent?: string, timezone?: string, sleep?: Closure(int): void, logger?: Closure(string, string, int, float): void}  $options
      */
     public function __construct(
         public readonly int|string $companyId,
@@ -68,6 +74,7 @@ final class Yengec
             $options['sleep'] ?? null,
             $options['logger'] ?? null,
             $options['user_agent'] ?? 'tcgunel-yengec-php',
+            $options['timezone'] ?? null,
         );
     }
 
